@@ -1,4 +1,6 @@
+import { DUMP_FETCH_TIMEOUT_MS } from "../../config";
 import { CHARACTERISTICS, DIFFICULTIES, mapKey } from "../mapKey";
+import { fetchSignal } from "./apiUrl";
 
 /**
  * Reader for the SongDetailsCache dump (the database Beat Saber mods use):
@@ -27,12 +29,14 @@ const PROTO_CHARACTERISTICS = ["Custom", "Standard", "OneSaber", "NoArrows", "90
 const DEFAULT_CHARACTERISTIC = 1; // Standard
 const DEFAULT_DIFFICULTY = 4; // ExpertPlus
 
+const HEX_TABLE = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0").toUpperCase());
+
 /** Downloads the dump (first reachable mirror) and extracts ranked star ratings. */
 export async function downloadRankedStars(): Promise<RankedStars> {
     let lastError: unknown;
     for (const url of SONG_DETAILS_DUMP_URLS) {
         try {
-            const res = await fetch(url);
+            const res = await fetch(url, { signal: fetchSignal(DUMP_FETCH_TIMEOUT_MS) });
             if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
             const stream = res.body.pipeThrough(new DecompressionStream("gzip"));
             return parseSongDetailsDump(new Uint8Array(await new Response(stream).arrayBuffer()));
@@ -50,6 +54,7 @@ function readVarint(buf: Uint8Array, pos: { p: number }): number {
     let shift = 0;
     let byte: number;
     do {
+        if (pos.p >= buf.length) throw new Error("Unexpected end of protobuf varint");
         byte = buf[pos.p++];
         // Multiplication instead of bit shifts: values can exceed 32 bits
         result += (byte & 0x7f) * 2 ** shift;
@@ -74,15 +79,18 @@ function readMessage(buf: Uint8Array, start: number, end: number, onField: Field
                 onField(field, readVarint(buf, pos), 0, 0);
                 break;
             case 1:
+                if (pos.p + 8 > end) throw new Error("Truncated protobuf field");
                 pos.p += 8;
                 break;
             case 2: {
                 const length = readVarint(buf, pos);
+                if (pos.p + length > end) throw new Error("Truncated protobuf field");
                 onField(field, -1, pos.p, pos.p + length);
                 pos.p += length;
                 break;
             }
             case 5:
+                if (pos.p + 4 > end) throw new Error("Truncated protobuf field");
                 pos.p += 4;
                 break;
             default:
@@ -112,9 +120,10 @@ export function parseSongDetailsDump(buf: Uint8Array): RankedStars {
         });
         if (!(rankedStates & (RANKED_SCORESABER | RANKED_BEATLEADER))) return;
 
+        const hashOffset = hashesStart + index * 20;
+        if (hashOffset + 20 > buf.length) return;
         let hash = "";
-        for (let b = 0; b < 20; b++) hash += buf[hashesStart + index * 20 + b].toString(16).padStart(2, "0");
-        hash = hash.toUpperCase();
+        for (let b = 0; b < 20; b++) hash += HEX_TABLE[buf[hashOffset + b]];
 
         for (const [dStart, dEnd] of diffs) {
             let characteristic = DEFAULT_CHARACTERISTIC;

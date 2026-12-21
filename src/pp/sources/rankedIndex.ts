@@ -1,8 +1,9 @@
-import { HOSTED_RANKED_INDEX_URL, RANKED_INDEX_TTL_MS } from "../../config";
+import { DUMP_UPGRADE_RETRY_MS, HOSTED_RANKED_INDEX_URL, INDEX_FETCH_TIMEOUT_MS, RANKED_INDEX_TTL_MS } from "../../config";
 import { DEFAULT_BEATLEADER_MODIFIER_VALUES, estimateBeatLeaderMapInfo } from "../beatleader";
 import { mapKey, type MapRef } from "../mapKey";
 import { scoreSaberMaxPP } from "../scoresaber";
 import type { BeatLeaderMapInfo, RankedPlatformData, ScoreSaberMapInfo } from "../types";
+import { fetchSignal } from "./apiUrl";
 import { downloadRankedStars, type RankedStars } from "./songDetailsDump";
 
 /**
@@ -105,6 +106,10 @@ export function buildIndexFromStars(stars: RankedStars, generatedAt = new Date()
     };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Looks a map up in an index. Missing platforms are not ranked there. */
 export function lookupIndex(index: RankedIndexFile, ref: MapRef, fromDump: boolean): RankedIndexEntry {
     const key = mapKey(ref);
@@ -115,23 +120,23 @@ export function lookupIndex(index: RankedIndexFile, ref: MapRef, fromDump: boole
         scoresaber: ssStars
             ? { info: { stars: ssStars, maxPP: scoreSaberMaxPP(ssStars), positiveModifiers: false }, source }
             : null,
-        beatleader: blRow
-            ? {
-                  info: decodeBeatLeaderRow(blRow, index.blModifierProfiles),
-                  source: index.beatleaderSource === "api" && !fromDump ? "index" : "dump",
-              }
-            : null,
+        beatleader:
+            Array.isArray(blRow) && blRow.length >= 5
+                ? {
+                      info: decodeBeatLeaderRow(blRow, index.blModifierProfiles),
+                      source: index.beatleaderSource === "api" && !fromDump ? "index" : "dump",
+                  }
+                : null,
     };
 }
 
 export function isRankedIndexFile(data: unknown): data is RankedIndexFile {
-    const index = data as RankedIndexFile | null;
+    if (!isRecord(data)) return false;
     return (
-        !!index &&
-        index.version === RANKED_INDEX_VERSION &&
-        typeof index.scoresaber === "object" &&
-        typeof index.beatleader === "object" &&
-        Array.isArray(index.blModifierProfiles)
+        data.version === RANKED_INDEX_VERSION &&
+        isRecord(data.scoresaber) &&
+        isRecord(data.beatleader) &&
+        Array.isArray(data.blModifierProfiles)
     );
 }
 
@@ -168,7 +173,7 @@ function writeCache(value: LoadedIndex): void {
 }
 
 async function downloadHostedIndex(): Promise<RankedIndexFile> {
-    const res = await fetch(HOSTED_RANKED_INDEX_URL);
+    const res = await fetch(HOSTED_RANKED_INDEX_URL, { signal: fetchSignal(INDEX_FETCH_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data: unknown = await res.json();
     if (!isRankedIndexFile(data)) throw new Error("Unexpected ranked index format");
@@ -195,11 +200,12 @@ function refresh(): Promise<LoadedIndex> {
     return refreshing;
 }
 
-/** An index built from the dump is a fallback: upgrade it as soon as the hosted index is reachable. */
-let upgradeAttempted = false;
+/** An index built from the dump is a fallback: retry upgrading it periodically once reachable. */
+let lastUpgradeAttemptAt = 0;
 function upgradeFromDump(): void {
-    if (upgradeAttempted || refreshing) return;
-    upgradeAttempted = true;
+    const now = Date.now();
+    if (refreshing || now - lastUpgradeAttemptAt < DUMP_UPGRADE_RETRY_MS) return;
+    lastUpgradeAttemptAt = now;
     downloadHostedIndex()
         .then((index) => {
             loaded = { fetchedAt: Date.now(), fromDump: false, index };

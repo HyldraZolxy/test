@@ -67,6 +67,8 @@ describe("isRankedIndexFile", () => {
         const valid: RankedIndexFile = buildIndexFromStars({ scoresaber: {}, beatleader: {} });
         expect(isRankedIndexFile(valid)).toBe(true);
         expect(isRankedIndexFile({ ...valid, version: RANKED_INDEX_VERSION - 1 })).toBe(false);
+        expect(isRankedIndexFile({ ...valid, scoresaber: null })).toBe(false);
+        expect(isRankedIndexFile({ ...valid, beatleader: [] })).toBe(false);
         expect(isRankedIndexFile(null)).toBe(false);
     });
 });

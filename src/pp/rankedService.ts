@@ -1,10 +1,13 @@
 import { RANKED_CACHE_MAX_ENTRIES } from "../config";
 import { gameStore } from "../game/store";
 import { makeMapRef, mapKey, type MapRef } from "./mapKey";
+import { canCallOfficialApis } from "./sources/apiUrl";
 import { fetchBeatLeaderMap } from "./sources/beatleaderApi";
 import { fetchBeatSaverStars } from "./sources/beatsaverApi";
+import { lookupPPv3Index } from "./sources/ppv3Index";
 import { lookupRankedIndex, type RankedIndexEntry } from "./sources/rankedIndex";
 import { fetchScoreSaberMap } from "./sources/scoresaberApi";
+import { fetchScoreSaberV3Map } from "./sources/scoresaberV3Api";
 import type { MapRankedData, RankedPlatformData } from "./types";
 
 /**
@@ -12,7 +15,7 @@ import type { MapRankedData, RankedPlatformData } from "./types";
  *
  * Each platform goes down this chain and stops at the first source that answers
  * (an answer of "not ranked" is final, only unreachable sources are skipped):
- * 1. official API (blocked by CORS on file:///, works on http://localhost);
+ * 1. official API (skipped on file:/// without a relay to avoid CORS errors);
  * 2. ranked index (hosted index, else SongDetails dump);
  * 3. BeatSaver (possibly stale stars).
  */
@@ -21,6 +24,8 @@ export interface RankedState {
     data: MapRankedData | null;
     isLoading: boolean;
 }
+
+type PlatformResolution<T> = { resolved: true; data: RankedPlatformData<T> | null } | { resolved: false };
 
 const IDLE: RankedState = { data: null, isLoading: false };
 
@@ -32,6 +37,7 @@ const cache = new Map<string, MapRankedData>();
 const staticData = new Map<string, MapRankedData>();
 /** Incremented on every request: responses of outdated requests are dropped. */
 let requestId = 0;
+let activeController: AbortController | null = null;
 
 function setState(next: RankedState): void {
     state = next;
@@ -47,27 +53,35 @@ function remember(data: MapRankedData): void {
 /** Walks the source chain of one platform. */
 async function resolvePlatform<T>(
     label: string,
-    fromApi: Promise<T | null>,
+    fromApi: (() => Promise<T | null>) | null,
     fromIndex: () => Promise<RankedPlatformData<T> | null>,
-    fromBeatSaver: () => Promise<T | null>,
-): Promise<RankedPlatformData<T> | null> {
-    try {
-        const info = await fromApi;
-        return info ? { info, source: "api" } : null;
-    } catch {
-        // Official API unreachable: expected on file:///
+    fromBeatSaver: (() => Promise<T | null>) | null,
+    signal: AbortSignal,
+): Promise<PlatformResolution<T>> {
+    if (fromApi) {
+        try {
+            const info = await fromApi();
+            return { resolved: true, data: info ? { info, source: "api" } : null };
+        } catch {
+            if (signal.aborted) return { resolved: false };
+            // Official API unreachable: fall back to the ranked index
+        }
     }
     try {
-        return await fromIndex();
+        return { resolved: true, data: await fromIndex() };
     } catch (err) {
+        if (signal.aborted) return { resolved: false };
+        if (!fromBeatSaver) return { resolved: false };
         console.warn(`[PP] Ranked index unavailable for ${label}, using BeatSaver:`, err);
     }
     try {
         const info = await fromBeatSaver();
-        return info ? { info, source: "beatsaver" } : null;
+        return { resolved: true, data: info ? { info, source: "beatsaver" } : null };
     } catch (err) {
-        console.warn(`[PP] No ranked data source reachable for ${label}:`, err);
-        return null;
+        if (!signal.aborted) {
+            console.warn(`[PP] No ranked data source reachable for ${label}:`, err);
+        }
+        return { resolved: false };
     }
 }
 
@@ -75,43 +89,71 @@ async function resolvePlatform<T>(
 export async function loadRankedData(ref: MapRef): Promise<void> {
     const key = mapKey(ref);
     const id = ++requestId;
+    activeController?.abort();
 
-    const known = staticData.get(key) ?? cache.get(key);
-    if (known) {
-        remember(known);
-        setState({ data: known, isLoading: false });
+    const staticEntry = staticData.get(key);
+    if (staticEntry) {
+        activeController = null;
+        setState({ data: staticEntry, isLoading: false });
         return;
     }
 
+    const cached = cache.get(key);
+    if (cached) {
+        activeController = null;
+        remember(cached);
+        setState({ data: cached, isLoading: false });
+        return;
+    }
+
+    const controller = new AbortController();
+    activeController = controller;
     setState({ data: null, isLoading: true });
 
-    // Share the fallback requests between both platforms
+    const useOfficialApis = canCallOfficialApis();
+
+    // Share the fallback requests between both platforms (do not abort the shared index download)
     let indexPromise: Promise<RankedIndexEntry> | null = null;
     let beatsaverPromise: ReturnType<typeof fetchBeatSaverStars> | null = null;
     const index = () => (indexPromise ??= lookupRankedIndex(ref));
-    const beatsaver = () => (beatsaverPromise ??= fetchBeatSaverStars(ref));
+    const beatsaver = () => (beatsaverPromise ??= fetchBeatSaverStars(ref, controller.signal));
 
-    const [scoresaber, beatleader] = await Promise.all([
+    const [ss, ssV3, bl] = await Promise.all([
         resolvePlatform(
             `ScoreSaber ${key}`,
-            fetchScoreSaberMap(ref),
+            useOfficialApis ? () => fetchScoreSaberMap(ref, controller.signal) : null,
             async () => (await index()).scoresaber,
             async () => (await beatsaver()).scoresaber,
+            controller.signal,
+        ),
+        resolvePlatform(
+            `ScoreSaber PPv3 ${key}`,
+            useOfficialApis ? () => fetchScoreSaberV3Map(ref, controller.signal) : null,
+            () => lookupPPv3Index(ref),
+            null,
+            controller.signal,
         ),
         resolvePlatform(
             `BeatLeader ${key}`,
-            fetchBeatLeaderMap(ref),
+            useOfficialApis ? () => fetchBeatLeaderMap(ref, controller.signal) : null,
             async () => (await index()).beatleader,
             async () => (await beatsaver()).beatleader,
+            controller.signal,
         ),
     ]);
 
-    const data: MapRankedData = { key, scoresaber, beatleader };
-    remember(data);
     if (id !== requestId) return; // Another map started meanwhile
+    activeController = null;
+
+    const scoresaber = ss.resolved ? ss.data : null;
+    const scoresaberV3 = ssV3.resolved ? ssV3.data : null;
+    const beatleader = bl.resolved ? bl.data : null;
+    const data: MapRankedData = { key, scoresaber, scoresaberV3, beatleader };
+    if (ss.resolved && ssV3.resolved && bl.resolved) remember(data);
 
     console.info(
         `[PP] ${key}: ScoreSaber ${scoresaber ? `★${scoresaber.info.stars} (${scoresaber.source})` : "unranked"}, ` +
+            `PPv3 ${scoresaberV3 ? `★${scoresaberV3.info.stars} (${scoresaberV3.source})` : "unranked"}, ` +
             `BeatLeader ${beatleader ? `★${beatleader.info.stars} (${beatleader.source})` : "unranked"}`,
     );
     setState({ data, isLoading: false });
@@ -119,6 +161,8 @@ export async function loadRankedData(ref: MapRef): Promise<void> {
 
 function clear(): void {
     requestId++;
+    activeController?.abort();
+    activeController = null;
     if (state !== IDLE) setState(IDLE);
 }
 

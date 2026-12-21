@@ -1,5 +1,6 @@
 import { INITIAL_ENERGY, MAX_MULTIPLIER } from "../../config";
 import { DEFAULT_BEATLEADER_MODIFIER_VALUES } from "../../pp/beatleader";
+import { setPreviewPlayerScores } from "../../pp/playerScoresService";
 import { registerStaticRankedData } from "../../pp/rankedService";
 import { maxScoreForNotes } from "../../utils/format";
 import type { BeatmapInfo, BSEvent, GameInfo, ModInfo, Performance, Rank } from "../protocol";
@@ -101,6 +102,27 @@ export class MockSource implements GameEventSource {
         registerStaticRankedData({
             key: MOCK_RANKED_KEY,
             scoresaber: { info: { stars: 8.89, maxPP: 374.39, positiveModifiers: false }, source: "mock" },
+            scoresaberV3: {
+                info: {
+                    stars: 9.21,
+                    maxPP: 387.84,
+                    positiveModifiers: false,
+                    curve: [
+                        [1.0, 5.2],
+                        [0.99, 2.25],
+                        [0.98, 1.56],
+                        [0.97, 1.25],
+                        [0.96, 1.09],
+                        [0.95, 1.0],
+                        [0.9, 0.84],
+                        [0.8, 0.7],
+                        [0.6, 0.19],
+                        [0.0, 0.0],
+                    ],
+                    positiveModifierCurve: null,
+                },
+                source: "mock",
+            },
             beatleader: {
                 info: {
                     stars: 9.49,
@@ -113,6 +135,7 @@ export class MockSource implements GameEventSource {
                 source: "mock",
             },
         });
+        setPreviewPlayerScores(true);
         gameStore.setConnection("connected");
         this.goToMenu();
         this.later(MENU_TO_SONG_DELAY_MS, () => this.startSong());
@@ -123,6 +146,7 @@ export class MockSource implements GameEventSource {
         this.timers.forEach((id) => window.clearTimeout(id));
         this.timers.clear();
         this.goToMenu();
+        setPreviewPlayerScores(false);
         gameStore.setConnection("disconnected");
     }
 

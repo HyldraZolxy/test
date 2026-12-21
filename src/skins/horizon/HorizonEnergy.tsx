@@ -22,9 +22,9 @@ export const HorizonEnergy = memo(function HorizonEnergy({ accentColor }: { acce
 
             <div className="relative w-28 sm:w-36 h-3 rounded-full bg-white/15 overflow-hidden p-0.5 border border-white/15 shadow-inner">
                 <div
-                    className="h-full rounded-full transition-all duration-200"
+                    className="h-full w-full origin-left rounded-full transition-transform duration-200"
                     style={{
-                        width: `${energy * 100}%`,
+                        transform: `scaleX(${energy})`,
                         background: low
                             ? "linear-gradient(to right, #f43f5e, #fbbf24)"
                             : `linear-gradient(to right, ${accentColor}, #a855f7)`,

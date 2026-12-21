@@ -1,13 +1,11 @@
 import { memo } from "react";
-import { useBeatmap } from "../../game/hooks";
-import { coverDataUrl, getDifficultyStyle } from "../../utils/format";
+import { useBeatmapDisplay } from "../shared/hooks";
 
 export const ClassicSongCard = memo(function ClassicSongCard() {
-    const beatmap = useBeatmap();
-    if (!beatmap) return null;
+    const display = useBeatmapDisplay();
+    if (!display) return null;
 
-    const cover = coverDataUrl(beatmap.songCover);
-    const diff = getDifficultyStyle(beatmap.difficultyEnum, beatmap.difficulty);
+    const { beatmap, cover, diff } = display;
 
     return (
         <div className="flex items-center gap-3 border border-cyan-300/30 bg-black/55 backdrop-blur-md p-2.5 pr-5 shadow-[0_0_24px_-6px] shadow-cyan-300/40 min-w-[320px] max-w-105">

@@ -27,22 +27,26 @@ function Badge({ label, data, text, tag, glow }: {
         <span className={`flex items-center gap-1 ${text} ${glow}`}>
             <span className="text-amber-300 font-bold">★{data.stars}</span>
             <span>{data.pp}pp</span>
+            {data.gain !== null && (
+                <span className={data.gain > 0 ? "text-emerald-300" : "text-white/40"}>+{data.gain.toFixed(2)}pp</span>
+            )}
             <span className={`px-1.5 rounded text-[9px] font-black border ${tag}`}>{label}</span>
         </span>
     );
 }
 
 /**
- * Live PP row, e.g. `★9.5 373.02pp BL  ★8.9 326.82pp SS`.
+ * Live PP row, e.g. `★9.5 373.02pp +4.21pp BL  ★8.9 326.82pp +0.00pp SS  ★9.2 350.10pp +1.50pp PPv3`.
+ * The green value is the total PP the play would add to the player's profile.
  * Renders nothing when PP are disabled or the map is not ranked.
  */
 export const PPBadges = memo(function PPBadges({ className, ssTone, glow = false }: Props) {
-    const { visible, beatleader, scoresaber } = usePPDisplay();
+    const { visible, beatleader, scoresaber, scoresaberV3 } = usePPDisplay();
     if (!visible) return null;
     const ss = SS_TONES[ssTone];
 
     return (
-        <div className={className}>
+        <div className={`flex-wrap ${className}`}>
             {beatleader && (
                 <Badge
                     label="BL"
@@ -59,6 +63,15 @@ export const PPBadges = memo(function PPBadges({ className, ssTone, glow = false
                     text={ss.text}
                     tag={ss.tag}
                     glow={glow ? "drop-shadow-[0_0_10px_rgba(216,180,254,0.4)]" : ""}
+                />
+            )}
+            {scoresaberV3 && (
+                <Badge
+                    label="PPv3"
+                    data={scoresaberV3}
+                    text="text-yellow-200"
+                    tag="bg-yellow-500/20 border-yellow-400/45 text-yellow-200"
+                    glow={glow ? "drop-shadow-[0_0_10px_rgba(250,204,21,0.4)]" : ""}
                 />
             )}
         </div>

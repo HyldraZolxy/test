@@ -1,4 +1,4 @@
-import { DEFAULT_UI_SCALE } from "../config";
+import { DEFAULT_UI_SCALE, MAX_UI_SCALE, MIN_UI_SCALE } from "../config";
 
 /** Which leaderboard(s) the live PP display shows. */
 export type PPProvider = "beatleader" | "scoresaber" | "both";
@@ -15,6 +15,10 @@ export interface OverlayOptions {
     showScore: boolean;
     showRank: boolean;
     showPP: boolean;
+    /** Shows a separate badge for ScoreSaber PPv3 (Realm 2). */
+    showPPv3: boolean;
+    /** Shows the total PP the current play would add to the player's profile. */
+    showPPGain: boolean;
     ppProvider: PPProvider;
     showCombo: boolean;
     showMultiplier: boolean;
@@ -23,6 +27,8 @@ export interface OverlayOptions {
     showStandby: boolean;
     useCustomSaberColors: boolean;
     uiScale: number;
+    /** ScoreSaber / BeatLeader player ID (Steam or Quest ID), used for the PP gain. Empty: disabled. */
+    playerId: string;
 }
 
 /** Keys of the on/off options (rendered as toggles in the settings panel). */
@@ -36,6 +42,8 @@ export const DEFAULT_OPTIONS: Readonly<OverlayOptions> = {
     showScore: true,
     showRank: true,
     showPP: true,
+    showPPv3: true,
+    showPPGain: true,
     ppProvider: "both",
     showCombo: true,
     showMultiplier: true,
@@ -44,10 +52,11 @@ export const DEFAULT_OPTIONS: Readonly<OverlayOptions> = {
     showStandby: true,
     useCustomSaberColors: true,
     uiScale: DEFAULT_UI_SCALE,
+    playerId: "",
 };
 
-const MIN_UI_SCALE = 0.5;
-const MAX_UI_SCALE = 3;
+/** Steam64 and Quest IDs are numeric. */
+export const PLAYER_ID_PATTERN = /^\d{1,20}$/;
 
 /**
  * Builds valid options from untrusted input (imported file, storage, other windows):
@@ -55,7 +64,7 @@ const MAX_UI_SCALE = 3;
  */
 export function sanitizeOptions(input: unknown): OverlayOptions {
     const result: OverlayOptions = { ...DEFAULT_OPTIONS };
-    if (!input || typeof input !== "object") return result;
+    if (!input || typeof input !== "object" || Array.isArray(input)) return result;
     const raw = input as Record<string, unknown>;
 
     for (const key of Object.keys(DEFAULT_OPTIONS) as (keyof OverlayOptions)[]) {
@@ -67,8 +76,29 @@ export function sanitizeOptions(input: unknown): OverlayOptions {
     if (PP_PROVIDERS.includes(raw.ppProvider as PPProvider)) {
         result.ppProvider = raw.ppProvider as PPProvider;
     }
-    if (typeof raw.uiScale === "number" && raw.uiScale >= MIN_UI_SCALE && raw.uiScale <= MAX_UI_SCALE) {
+    if (typeof raw.playerId === "string" && (raw.playerId === "" || PLAYER_ID_PATTERN.test(raw.playerId))) {
+        result.playerId = raw.playerId;
+    }
+    if (
+        typeof raw.uiScale === "number" &&
+        Number.isFinite(raw.uiScale) &&
+        raw.uiScale >= MIN_UI_SCALE &&
+        raw.uiScale <= MAX_UI_SCALE
+    ) {
         result.uiScale = raw.uiScale;
     }
     return result;
+}
+
+/**
+ * Validates an imported profile JSON object.
+ * Returns null when the input is not a plain object containing at least one known option key.
+ */
+export function parseImportedOptions(input: unknown): OverlayOptions | null {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+    const raw = input as Record<string, unknown>;
+    const hasKnownKey = (Object.keys(DEFAULT_OPTIONS) as (keyof OverlayOptions)[]).some((key) =>
+        Object.hasOwn(raw, key),
+    );
+    return hasKnownKey ? sanitizeOptions(raw) : null;
 }

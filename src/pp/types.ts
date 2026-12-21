@@ -1,3 +1,5 @@
+import type { Curve } from "./curves";
+
 /** Ranked data of one map difficulty on ScoreSaber. */
 export interface ScoreSaberMapInfo {
     stars: number;
@@ -8,6 +10,17 @@ export interface ScoreSaberMapInfo {
      * Only true on a couple of ranked maps; elsewhere they are ignored.
      */
     positiveModifiers: boolean;
+}
+
+/** Ranked data of one map difficulty on ScoreSaber PPv3 (Realm 2), with its dynamic per-map curve. */
+export interface ScoreSaberV3MapInfo {
+    stars: number;
+    maxPP: number;
+    positiveModifiers: boolean;
+    /** Per-map piecewise-linear curve `[accuracy, multiplier]` sorted by descending accuracy. */
+    curve: Curve;
+    /** Positive-modifier curve when positive modifiers are enabled on the leaderboard, else null. */
+    positiveModifierCurve: Curve | null;
 }
 
 /** Pass/acc/tech ratings of a BeatLeader difficulty. */
@@ -40,6 +53,7 @@ export interface RankedPlatformData<T> {
 export interface MapRankedData {
     key: string;
     scoresaber: RankedPlatformData<ScoreSaberMapInfo> | null;
+    scoresaberV3: RankedPlatformData<ScoreSaberV3MapInfo> | null;
     beatleader: RankedPlatformData<BeatLeaderMapInfo> | null;
 }
 
@@ -47,11 +61,14 @@ export interface LivePlatformPP {
     /** Star rating rounded to 1 decimal, for display. */
     stars: number;
     pp: number;
+    /** Total PP this play would add to the player's profile; null when the player's scores are unknown. */
+    gain: number | null;
 }
 
 export interface LivePP {
     isRanked: boolean;
     isLoading: boolean;
     scoresaber: LivePlatformPP | null;
+    scoresaberV3: LivePlatformPP | null;
     beatleader: LivePlatformPP | null;
 }

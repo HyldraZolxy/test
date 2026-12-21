@@ -1,9 +1,8 @@
 import { memo } from "react";
-import { useBeatmap } from "../../game/hooks";
 import { useSongProgress } from "../../game/useSongProgress";
-import { useOverlayOptions } from "../../options/store";
-import { coverDataUrl, formatTime, getDifficultyStyle } from "../../utils/format";
-import { notesCountOf, useSaberTheme } from "../shared/hooks";
+import { useOverlayOption } from "../../options/store";
+import { formatTime } from "../../utils/format";
+import { useBeatmapDisplay, useSaberTheme } from "../shared/hooks";
 import { HORIZON_GLASS } from "./HorizonPanel";
 
 /** Isolated so that only the bar re-renders on every progress tick, not the whole card. */
@@ -17,9 +16,9 @@ const HorizonTrackProgress = memo(function HorizonTrackProgress({ saberA, saberB
             </span>
             <div className="relative h-2 flex-1 rounded-full bg-white/15 overflow-hidden p-0.5 border border-white/10">
                 <div
-                    className="h-full rounded-full transition-all duration-100 shadow-sm"
+                    className="h-full w-full origin-left rounded-full transition-transform duration-100 shadow-sm"
                     style={{
-                        width: `${progress * 100}%`,
+                        transform: `scaleX(${progress})`,
                         background: `linear-gradient(to right, ${saberB}, ${saberA})`,
                     }}
                 />
@@ -32,14 +31,12 @@ const HorizonTrackProgress = memo(function HorizonTrackProgress({ saberA, saberB
 });
 
 export const HorizonSongCard = memo(function HorizonSongCard() {
-    const beatmap = useBeatmap();
-    const { showSongProgress } = useOverlayOptions();
-    const { saberA, saberB } = useSaberTheme(beatmap);
-    if (!beatmap) return null;
+    const display = useBeatmapDisplay();
+    const showSongProgress = useOverlayOption("showSongProgress");
+    const { saberA, saberB } = useSaberTheme(display?.beatmap);
+    if (!display) return null;
 
-    const cover = coverDataUrl(beatmap.songCover);
-    const diff = getDifficultyStyle(beatmap.difficultyEnum, beatmap.difficulty);
-    const notes = notesCountOf(beatmap);
+    const { beatmap, cover, diff, notes } = display;
 
     return (
         <div className={`relative w-[420px] p-4 ${HORIZON_GLASS}`}>

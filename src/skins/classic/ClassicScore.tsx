@@ -1,12 +1,12 @@
 import { memo } from "react";
-import { useOverlayOptions } from "../../options/store";
+import { useOverlayOption } from "../../options/store";
 import { RANK_COLORS } from "../../utils/format";
 import { useScoreDisplay } from "../shared/hooks";
 import { PPBadges } from "../shared/PPBadges";
 
 export const ClassicScore = memo(function ClassicScore() {
     const { score, acc, rank } = useScoreDisplay();
-    const { showRank } = useOverlayOptions();
+    const showRank = useOverlayOption("showRank");
 
     return (
         <div className="flex flex-col items-end gap-1 border border-cyan-400/40 bg-zinc-950/90 backdrop-blur-md px-5 py-3 min-w-52 shadow-[0_8px_32px_rgba(0,0,0,0.8)]">

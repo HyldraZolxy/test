@@ -91,4 +91,26 @@ describe("SongClock", () => {
         clock.sync(playing(0, { songKey: "B|Hard|Standard" }), 10_000);
         expect(clock.elapsedAt(10_050, 10_000)).toBeCloseTo(50);
     });
+
+    it("scales extrapolation by the song speed multiplier", () => {
+        const faster = new SongClock();
+        faster.sync(playing(0, { speed: 1.2 }), 0);
+        expect(faster.elapsedAt(500, 500)).toBeCloseTo(600);
+
+        const superFast = new SongClock();
+        superFast.sync(playing(0, { speed: 1.5 }), 0);
+        expect(superFast.elapsedAt(400, 400)).toBeCloseTo(600);
+
+        const slower = new SongClock();
+        slower.sync(playing(0, { speed: 0.85 }), 0);
+        expect(slower.elapsedAt(1000, 1000)).toBeCloseTo(850);
+    });
+
+    it("rebases cleanly when the speed multiplier changes mid-song", () => {
+        const clock = new SongClock();
+        clock.sync(playing(0, { speed: 1 }), 0);
+        expect(clock.elapsedAt(500, 500)).toBeCloseTo(500);
+        clock.sync(playing(0, { speed: 1.5 }), 500);
+        expect(clock.elapsedAt(900, 900)).toBeCloseTo(1100);
+    });
 });

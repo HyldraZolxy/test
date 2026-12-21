@@ -1,15 +1,59 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { DEFAULT_UI_SCALE, UI_SCALE_CHOICES } from "../config";
-import { PP_PROVIDERS } from "../options/schema";
-import { resetOverlayOptions, setOverlayOption, useOverlayOptions } from "../options/store";
+import { PLAYER_ID_PATTERN, PP_PROVIDERS } from "../options/schema";
+import { resetOverlayOptions, setOverlayOption, useOverlayOption, useOverlayOptions } from "../options/store";
 import { SegmentedControl, ToggleCard } from "./controls";
 import { PP_PROVIDER_LABELS, SETTINGS_SECTIONS, type SectionControl } from "./settingsSchema";
 import { useProfileTransfer } from "./useProfileTransfer";
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** ScoreSaber / BeatLeader player ID, needed for the PP gain. Saved once valid (digits only). */
+function PlayerIdField() {
+    const playerId = useOverlayOption("playerId");
+    const [draft, setDraft] = useState(playerId);
+    const [syncedPlayerId, setSyncedPlayerId] = useState(playerId);
+    if (playerId !== syncedPlayerId) {
+        setSyncedPlayerId(playerId);
+        setDraft(playerId);
+    }
+    const inputId = useId();
+    const valid = draft === "" || PLAYER_ID_PATTERN.test(draft);
+
+    return (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-emerald-400/30 bg-emerald-950/20">
+            <div>
+                <label htmlFor={inputId} className="text-xs font-semibold text-white">
+                    Player ID
+                </label>
+                <div className="text-[10px] text-white/60">
+                    Your Steam / Quest ID, as in your ScoreSaber or BeatLeader profile URL
+                </div>
+            </div>
+            <input
+                id={inputId}
+                type="text"
+                inputMode="numeric"
+                placeholder="76561198…"
+                value={draft}
+                aria-invalid={!valid}
+                onChange={(event) => {
+                    const value = event.target.value.trim();
+                    setDraft(value);
+                    if (value === "" || PLAYER_ID_PATTERN.test(value)) setOverlayOption("playerId", value);
+                }}
+                className={`w-52 px-2.5 py-1 text-xs rounded border bg-black/40 text-white outline-none focus:border-emerald-400 ${
+                    valid ? "border-white/20" : "border-rose-400"
+                }`}
+            />
+        </div>
+    );
+}
+
 function SectionControlView({ control }: { control: SectionControl }) {
     const options = useOverlayOptions();
+
+    if (control === "playerId") return <PlayerIdField />;
 
     if (control === "ppProvider") {
         if (!options.showPP) return null;
@@ -135,7 +179,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                                     />
                                 ))}
                             </div>
-                            {section.control && <SectionControlView control={section.control} />}
+                            {section.controls?.map((control) => <SectionControlView key={control} control={control} />)}
                         </section>
                     ))}
                 </div>

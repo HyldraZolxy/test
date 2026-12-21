@@ -1,20 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeMapRef } from "./mapKey";
-import type { BeatLeaderMapInfo, ScoreSaberMapInfo } from "./types";
+import type { BeatLeaderMapInfo, ScoreSaberMapInfo, ScoreSaberV3MapInfo } from "./types";
 
 const ssInfo: ScoreSaberMapInfo = { stars: 4.33, maxPP: 182.35, positiveModifiers: false };
+const ssV3Info: ScoreSaberV3MapInfo = {
+    stars: 4.5,
+    maxPP: 189.5,
+    positiveModifiers: false,
+    curve: [
+        [1, 5.2],
+        [0, 0],
+    ],
+    positiveModifierCurve: null,
+};
 const blInfo = { stars: 5 } as BeatLeaderMapInfo;
 
 const api = {
+    canCall: vi.fn<() => boolean>(() => true),
     scoresaber: vi.fn<() => Promise<ScoreSaberMapInfo | null>>(),
+    scoresaberV3: vi.fn<() => Promise<ScoreSaberV3MapInfo | null>>(),
     beatleader: vi.fn<() => Promise<BeatLeaderMapInfo | null>>(),
     index: vi.fn(),
+    ppv3Index: vi.fn(),
     beatsaver: vi.fn(),
 };
 
+vi.mock("./sources/apiUrl", () => ({ canCallOfficialApis: () => api.canCall() }));
 vi.mock("./sources/scoresaberApi", () => ({ fetchScoreSaberMap: () => api.scoresaber() }));
+vi.mock("./sources/scoresaberV3Api", () => ({ fetchScoreSaberV3Map: () => api.scoresaberV3() }));
 vi.mock("./sources/beatleaderApi", () => ({ fetchBeatLeaderMap: () => api.beatleader() }));
 vi.mock("./sources/rankedIndex", () => ({ lookupRankedIndex: () => api.index() }));
+vi.mock("./sources/ppv3Index", () => ({ lookupPPv3Index: () => api.ppv3Index() }));
 vi.mock("./sources/beatsaverApi", () => ({ fetchBeatSaverStars: () => api.beatsaver() }));
 
 const { loadRankedData, rankedStore } = await import("./rankedService");
@@ -28,6 +44,9 @@ beforeEach(() => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     Object.values(api).forEach((fn) => fn.mockReset());
+    api.canCall.mockReturnValue(true);
+    api.scoresaberV3.mockResolvedValue(null);
+    api.ppv3Index.mockResolvedValue(null);
 });
 
 describe("loadRankedData", () => {
@@ -98,5 +117,49 @@ describe("loadRankedData", () => {
 
         expect(rankedStore.getState().data?.key).toBe(`${fastRef.hash}_Normal_Standard`);
         expect(rankedStore.getState().data?.scoresaber?.info.stars).toBe(7);
+    });
+
+    it("skips official APIs when canCallOfficialApis is false", async () => {
+        api.canCall.mockReturnValue(false);
+        api.index.mockResolvedValue({
+            scoresaber: { info: ssInfo, source: "index" },
+            beatleader: null,
+        });
+
+        await loadRankedData(freshRef());
+
+        expect(api.scoresaber).not.toHaveBeenCalled();
+        expect(api.beatleader).not.toHaveBeenCalled();
+        expect(rankedStore.getState().data?.scoresaber?.source).toBe("index");
+    });
+
+    it("does not cache a total network outage as unranked", async () => {
+        api.scoresaber.mockImplementation(unreachable);
+        api.beatleader.mockImplementation(unreachable);
+        api.index.mockImplementation(unreachable);
+        api.beatsaver.mockImplementation(unreachable);
+
+        const ref = freshRef();
+        await loadRankedData(ref);
+        expect(rankedStore.getState().data).toMatchObject({ scoresaber: null, beatleader: null });
+
+        // Retry after recovery: must query again instead of serving cached nulls
+        api.scoresaber.mockResolvedValue(ssInfo);
+        api.beatleader.mockResolvedValue(null);
+        await loadRankedData(ref);
+        expect(rankedStore.getState().data?.scoresaber).toEqual({ info: ssInfo, source: "api" });
+    });
+
+    it("resolves ScoreSaber PPv3 independently through API then ppv3Index", async () => {
+        api.scoresaber.mockResolvedValue(ssInfo);
+        api.scoresaberV3.mockImplementation(unreachable);
+        api.ppv3Index.mockResolvedValue({ info: ssV3Info, source: "index" });
+        api.beatleader.mockResolvedValue(null);
+
+        await loadRankedData(freshRef());
+
+        expect(rankedStore.getState().data?.scoresaber).toEqual({ info: ssInfo, source: "api" });
+        expect(rankedStore.getState().data?.scoresaberV3).toEqual({ info: ssV3Info, source: "index" });
+        expect(api.beatsaver).not.toHaveBeenCalled();
     });
 });

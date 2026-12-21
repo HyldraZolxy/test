@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { useSongProgress } from "../../game/useSongProgress";
-import { useOverlayOptions } from "../../options/store";
+import { useOverlayOption } from "../../options/store";
 import { useEnergyDisplay } from "../shared/hooks";
 
 const EnergyGauge = memo(function EnergyGauge() {
@@ -11,12 +11,12 @@ const EnergyGauge = memo(function EnergyGauge() {
             <span className="text-[10px] tracking-[0.3em] text-white/40 w-16">ENERGY</span>
             <div className="relative h-1.5 flex-1 overflow-hidden bg-white/10 border border-white/10">
                 <div
-                    className={`absolute inset-y-0 left-0 transition-[width] duration-200 ${
+                    className={`absolute inset-0 origin-left transition-transform duration-200 ${
                         low
                             ? "bg-linear-to-r from-rose-500 to-amber-300 animate-pulse"
                             : "bg-linear-to-r from-cyan-300 to-fuchsia-400"
                     }`}
-                    style={{ width: `${energy * 100}%` }}
+                    style={{ transform: `scaleX(${energy})` }}
                 />
             </div>
             <span className="text-[10px] tabular-nums text-white/60 w-10 text-right">{percent}%</span>
@@ -33,8 +33,8 @@ const TrackGauge = memo(function TrackGauge() {
             <span className="text-[10px] tracking-[0.3em] text-white/40 w-16">TRACK</span>
             <div className="relative h-1 flex-1 overflow-hidden bg-white/10 border border-white/10">
                 <div
-                    className="absolute inset-y-0 left-0 bg-white/70 transition-[width] duration-100"
-                    style={{ width: `${progress * 100}%` }}
+                    className="absolute inset-0 origin-left bg-white/70 transition-transform duration-100"
+                    style={{ transform: `scaleX(${progress})` }}
                 />
             </div>
             <span className="text-[10px] tabular-nums text-white/60 w-10 text-right">
@@ -46,7 +46,8 @@ const TrackGauge = memo(function TrackGauge() {
 
 /** Energy and track gauges, each shown according to the options. */
 export const ClassicEnergy = memo(function ClassicEnergy() {
-    const { showEnergy, showSongProgress } = useOverlayOptions();
+    const showEnergy = useOverlayOption("showEnergy");
+    const showSongProgress = useOverlayOption("showSongProgress");
 
     return (
         <div className="flex w-full flex-col gap-1.5">

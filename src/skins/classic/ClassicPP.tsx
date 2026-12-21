@@ -1,10 +1,10 @@
 import { memo } from "react";
-import { usePPDisplay } from "../shared/hooks";
+import { useHasVisiblePP } from "../shared/hooks";
 import { PPBadges } from "../shared/PPBadges";
 
 /** Standalone PP widget, shown when the score panel is hidden but PP are enabled. */
 export const ClassicPP = memo(function ClassicPP() {
-    const { visible } = usePPDisplay();
+    const visible = useHasVisiblePP();
     if (!visible) return null;
 
     return (

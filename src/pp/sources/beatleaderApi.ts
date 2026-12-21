@@ -1,5 +1,7 @@
+import { API_FETCH_TIMEOUT_MS } from "../../config";
 import { DEFAULT_BEATLEADER_MODIFIER_VALUES } from "../beatleader";
 import type { MapRef } from "../mapKey";
+import { apiUrl, fetchSignal } from "./apiUrl";
 import type { BeatLeaderMapInfo, BeatLeaderModifierValues, BeatLeaderRatings } from "../types";
 
 /** BeatLeader difficulty status meaning "ranked". */
@@ -60,13 +62,16 @@ export function parseBeatLeaderDifficulty(d: BeatLeaderApiDifficulty): BeatLeade
  * BeatLeader ranked data of a difficulty.
  * Rejects when the API is unreachable (CORS on file:///, network…); resolves to null when not ranked.
  */
-export async function fetchBeatLeaderMap(ref: MapRef): Promise<BeatLeaderMapInfo | null> {
-    const res = await fetch(`https://api.beatleader.xyz/map/hash/${ref.hash}`);
+export async function fetchBeatLeaderMap(ref: MapRef, signal?: AbortSignal): Promise<BeatLeaderMapInfo | null> {
+    const res = await fetch(apiUrl("beatleader", `/map/hash/${ref.hash}`), {
+        signal: fetchSignal(API_FETCH_TIMEOUT_MS, signal),
+    });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`BeatLeader HTTP ${res.status}`);
 
     const data = (await res.json()) as { difficulties?: BeatLeaderApiDifficulty[] };
-    const match = data.difficulties?.find(
+    if (!Array.isArray(data?.difficulties)) return null;
+    const match = data.difficulties.find(
         (d) => d.difficultyName === ref.difficulty && d.modeName === ref.characteristic,
     );
     return match ? parseBeatLeaderDifficulty(match) : null;

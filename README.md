@@ -8,7 +8,8 @@ A single HTML file: no server, nothing to install besides the game mod.
 ## Features
 
 - **Three skins**: Horizon Glass (default), Neon Cyber, Classic Terminal — switch with `S`.
-- **Live PP** on ranked maps for ScoreSaber and BeatLeader, including modifiers (see [How PP are computed](#how-pp-are-computed)).
+- **Live PP** on ranked maps for ScoreSaber (plus a separate **PPv3** badge) and BeatLeader, including modifiers (see [How PP are computed](#how-pp-are-computed)).
+- **Live PP gain**: the total PP the play would add to your profile right now (`+4.21pp` in green), refreshed after each upload.
 - Song card with cover, difficulty, BPM, note count and a smooth progress bar.
 - Score, accuracy, rank, combo, multiplier and energy widgets — each can be hidden.
 - Map saber colors used as accent colors (optional).
@@ -25,6 +26,8 @@ A single HTML file: no server, nothing to install besides the game mod.
    - size **1920 × 1080**;
    - enable **Shutdown source when not visible**.
 4. To configure: right-click the source → **Interact**, then use the [shortcuts](#keyboard-shortcuts).
+5. For the PP gain, open the settings (`O`) and enter your **Player ID** (the number in your ScoreSaber or
+   BeatLeader profile URL).
 
 The page background is transparent.
 
@@ -74,11 +77,25 @@ Accuracy comes from the game and is modifier-neutral.
 - **ScoreSaber**: `pp = curve(accuracy × M) × maxPP`, `M = 1 + Σ modifiers`.
   Negative modifiers always count (NO −5%, NB −10%, NA −30%, SS −30%, NF −50%).
   Positive modifiers (FS +8%, DA +2%, GN +4%) **only count on leaderboards that allow them** — almost none.
+- **ScoreSaber PPv3**: separate `PPv3` badge backed by ScoreSaber Realm 2's dynamic per-map curves
+  (published incrementally in `ppv3-index.json` by the same GitHub Action, ~1.3–1.4 MB gzipped, cached in IndexedDB).
+  Negative modifiers (`NF`, `NO`, `NB`, `NA`, `SS`) yield `0 pp`.
 - **BeatLeader**: port of the server formula (pass + acc + tech PP, inflated).
   Speed modifiers (FS / SF / SS) use **per-map ratings**; other modifiers scale all ratings.
 - **No Fail** only counts once energy reached 0 (soft fail): −50% on ScoreSaber, 0 PP on BeatLeader.
 
 The test suite checks both formulas against real leaderboard scores.
+
+### PP gain
+
+Both leaderboards compute your total the same way: your ranked scores sorted by PP, the n-th best counting
+for `pp × 0.965^n`. The gain is the difference between your total with the live play (replacing your current
+score on the map, only if it beats it) and your current total. Scores below it each lose 3.5% weight, so a play
+far down your list adds little even with high raw PP.
+
+Your scores are loaded when the Player ID is set, then re-read 10 s and 45 s after each finished song
+(uploads take a few seconds). The player score endpoints also refuse `file:///`, so in OBS they go through
+the [CORS relay](#cors-relay).
 
 ## Development
 
@@ -90,11 +107,31 @@ npm run dev          # dev server on http://localhost:5173 (official APIs reacha
 npm run build        # type check + single-file build → dist/index.html
 npm test             # unit tests (Vitest)
 npm run lint
-npm run build:index  # build the ranked index locally → ranked-index.json
+npm run build:index       # build the ranked index locally → ranked-index.json
+npm run build:ppv3-index  # build the ScoreSaber PPv3 curve index locally → ppv3-index.json
 ```
 
 Open `http://localhost:5173/?mock=true` to work without the game.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organized, how to add a skin or an option.
+
+### CORS relay
+
+`relay/` is a tiny Cloudflare Worker that forwards an allowlist of read-only ScoreSaber/BeatLeader endpoints
+(player scores, map info) and adds `Access-Control-Allow-Origin: *`. It lets the overlay read them from
+`file:///`: the PP gain needs it, and official star data also uses it when configured. Free plan: 100k requests/day.
+
+Setup (once):
+
+1. Create a free [Cloudflare](https://dash.cloudflare.com/sign-up) account, open **Workers & Pages** once
+   to pick your `workers.dev` subdomain, and note your **Account ID**.
+2. Create an API token with the **Edit Cloudflare Workers** template.
+3. In the GitHub repository → Settings → Secrets and variables → Actions, add `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID`.
+4. Run the [Relay workflow](.github/workflows/relay.yml) (it also runs on every change in `relay/`).
+   The deploy log prints the URL, `https://beat-saber-overlay-relay.<subdomain>.workers.dev`.
+5. Put that URL in `SCORE_RELAY_URL` ([src/config.ts](src/config.ts)) and rebuild.
+
+Without a relay, the PP gain only works when the overlay is served from `localhost` (`npm run dev`).
 
 ### Publishing
 

@@ -1,12 +1,12 @@
 import { memo } from "react";
 import { MULTIPLIER_STEPS } from "../../config";
-import { useOverlayOptions } from "../../options/store";
+import { useOverlayOption } from "../../options/store";
 import { useComboDisplay } from "../shared/hooks";
 import { neonCut } from "./neonStyle";
 
 export const NeonCombo = memo(function NeonCombo() {
     const { combo, multiplier, fill } = useComboDisplay();
-    const { showMultiplier } = useOverlayOptions();
+    const showMultiplier = useOverlayOption("showMultiplier");
 
     return (
         <div
@@ -38,9 +38,9 @@ export const NeonCombo = memo(function NeonCombo() {
                     <span className="text-base font-black text-fuchsia-200 tabular-nums drop-shadow-sm">x{multiplier}</span>
                     <div className="relative h-2 flex-1 bg-white/15 overflow-hidden rounded-full border border-white/10">
                         <div
-                            className="h-full transition-all duration-100 rounded-full"
+                            className="h-full w-full origin-left transition-transform duration-100 rounded-full"
                             style={{
-                                width: `${fill * 100}%`,
+                                transform: `scaleX(${fill})`,
                                 background: "linear-gradient(to right, #ec4899, #c084fc)",
                                 boxShadow: "0 0 10px rgba(236,72,153,0.8)",
                             }}

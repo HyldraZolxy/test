@@ -46,7 +46,14 @@ function openDB(): Promise<IDBDatabase> {
         req.onupgradeneeded = () => {
             if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME);
         };
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = () => {
+            const db = req.result;
+            db.onversionchange = () => {
+                db.close();
+                dbPromise = null;
+            };
+            resolve(db);
+        };
         req.onerror = () => reject(req.error);
         req.onblocked = () => reject(new Error("IndexedDB open blocked"));
     }).catch((err) => {

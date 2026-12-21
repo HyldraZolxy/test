@@ -71,4 +71,10 @@ describe("parseSongDetailsDump", () => {
     it("rejects data without hashes", () => {
         expect(() => parseSongDetailsDump(new Uint8Array(varintField(1, 3)))).toThrow();
     });
+
+    it("rejects truncated varint and length-delimited fields", () => {
+        expect(() => parseSongDetailsDump(new Uint8Array([0x80]))).toThrow();
+        // Field 3, wire type 2 (bytes), length 10, only 2 bytes present
+        expect(() => parseSongDetailsDump(new Uint8Array([3 * 8 + 2, 10, 0, 1]))).toThrow();
+    });
 });

@@ -86,15 +86,72 @@ describe("reduceEvent", () => {
         expect(reduceEvent(state, event("pause"))).toBe(state);
     });
 
+    it("ignores empty gameplay events and identical updates", () => {
+        const state = play(
+            event("songStart", { beatmap: BEATMAP }),
+            event("scoreChanged", { performance: perf({ score: 1000, combo: 5 }) }),
+        );
+        expect(reduceEvent(state, event("beatmapEvent"))).toBe(state);
+        expect(reduceEvent(state, event("noteSpawned"))).toBe(state);
+        expect(reduceEvent(state, event("scoreChanged", { performance: perf({ score: 1000, combo: 5 }) }))).toBe(state);
+    });
+
+    it("preserves explicit pause across stray beatmapEvents and clears it on resume/start/menu", () => {
+        const paused = play(event("songStart", { beatmap: BEATMAP }), event("pause"));
+        expect(paused.paused).toBe(true);
+        expect(reduceEvent(paused, event("beatmapEvent")).paused).toBe(true);
+        expect(reduceEvent(paused, event("resume")).paused).toBe(false);
+        expect(reduceEvent(paused, event("songStart", { beatmap: BEATMAP })).paused).toBe(false);
+        expect(reduceEvent(paused, event("menu")).paused).toBe(false);
+    });
+
+    it("resets beatmap and performance on songStart without an intermediate menu", () => {
+        const nextBeatmap = {
+            songName: "Next Map",
+            songHash: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            length: 120_000,
+            difficultyEnum: "Hard",
+            notesCount: 0,
+            maxScore: 0,
+        } as BeatmapInfo;
+        const restarted = play(
+            event("songStart", { beatmap: BEATMAP, performance: perf({ score: 5000, softFailed: false }) }),
+            event("softFailed"),
+            event("songStart", { beatmap: nextBeatmap, performance: perf({ score: 0, softFailed: false }) }),
+        );
+        expect(restarted.beatmap?.songName).toBe("Next Map");
+        expect(restarted.beatmap?.notesCount).toBe(0);
+        expect(restarted.performance?.softFailed).toBe(false);
+        expect(restarted.performance?.score).toBe(0);
+
+        const withoutPerf = reduceEvent(
+            play(event("songStart", { beatmap: BEATMAP, performance: perf({ score: 5000 }) })),
+            event("songStart", { beatmap: nextBeatmap }),
+        );
+        expect(withoutPerf.performance).toBeNull();
+    });
+
+    it("increments finishedCount on finished events", () => {
+        const state = play(
+            event("songStart", { beatmap: BEATMAP }),
+            event("finished"),
+            event("songStart", { beatmap: BEATMAP }),
+            event("finished"),
+        );
+        expect(state.finishedCount).toBe(2);
+    });
+
     it("never changes the connection state", () => {
         expect(reduceEvent(INITIAL_GAME_STATE, event("songStart")).connection).toBe("disconnected");
     });
 });
 
 describe("reduceConnection", () => {
-    it("leaves the song when the connection drops", () => {
-        const state = play(event("songStart"));
-        expect(reduceConnection(state, "disconnected").inSong).toBe(false);
+    it("leaves the song and clears pause when the connection drops", () => {
+        const state = play(event("songStart"), event("pause"));
+        const dropped = reduceConnection(state, "disconnected");
+        expect(dropped.inSong).toBe(false);
+        expect(dropped.paused).toBe(false);
     });
 });
 

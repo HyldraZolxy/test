@@ -7,14 +7,14 @@ export interface ToggleSetting {
 }
 
 /** Non-toggle controls rendered below a section's toggles. */
-export type SectionControl = "ppProvider" | "uiScale";
+export type SectionControl = "ppProvider" | "playerId" | "uiScale";
 
 export interface SettingsSection {
     id: string;
     title: string;
     icon: string;
     toggles: ToggleSetting[];
-    control?: SectionControl;
+    controls?: SectionControl[];
 }
 
 /** Layout of the settings panel. Adding an on/off option only requires a new entry here. */
@@ -36,10 +36,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             { key: "showScore", label: "Score panel", description: "Score and accuracy" },
             { key: "showRank", label: "Rank badge", description: "Live rank letter (SS, S, A…)" },
             { key: "showPP", label: "Performance Points", description: "Live PP on ranked maps" },
+            {
+                key: "showPPv3",
+                label: "ScoreSaber PPv3",
+                description: "Show a separate badge for ScoreSaber PPv3",
+            },
+            {
+                key: "showPPGain",
+                label: "PP gain",
+                description: "Total PP the play would add to your profile (needs your player ID)",
+            },
             { key: "showCombo", label: "Combo counter", description: "Consecutive notes hit" },
             { key: "showMultiplier", label: "Multiplier", description: "x1 / x2 / x4 / x8 steps and progress" },
         ],
-        control: "ppProvider",
+        controls: ["ppProvider", "playerId"],
     },
     {
         id: "energy",
@@ -60,7 +70,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
                 description: "Tint the overlay with the map's custom saber colors",
             },
         ],
-        control: "uiScale",
+        controls: ["uiScale"],
     },
 ];
 

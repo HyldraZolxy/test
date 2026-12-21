@@ -30,6 +30,7 @@ export class LiveSource implements GameEventSource {
     }
 
     start(): void {
+        if (!this.stopped) return;
         this.stopped = false;
         this.connect();
     }
@@ -64,10 +65,12 @@ export class LiveSource implements GameEventSource {
         this.ws = ws;
 
         ws.onopen = () => {
+            if (this.ws !== ws) return;
             this.reconnectAttempts = 0;
             gameStore.setConnection("connected");
         };
         ws.onmessage = (message: MessageEvent<string>) => {
+            if (this.ws !== ws) return;
             const event = parseEvent(message.data);
             if (!event) return;
             if (this.debug) {
@@ -80,10 +83,15 @@ export class LiveSource implements GameEventSource {
             gameStore.dispatch(event);
         };
         ws.onclose = () => {
+            if (this.ws !== ws) return;
+            this.ws = null;
             gameStore.setConnection("disconnected");
             this.scheduleReconnect();
         };
-        ws.onerror = () => ws.close();
+        ws.onerror = () => {
+            if (this.ws !== ws) return;
+            ws.close();
+        };
     }
 
     private scheduleReconnect(): void {
@@ -102,13 +110,22 @@ export class LiveSource implements GameEventSource {
     }
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Parses a WebSocket message, ignoring anything that is not an HttpSiraStatus event. */
-function parseEvent(raw: string): BSEvent | null {
+export function parseEvent(raw: string): BSEvent | null {
     try {
         const data: unknown = JSON.parse(raw);
-        if (data && typeof data === "object" && typeof (data as BSEvent).event === "string") {
-            return data as BSEvent;
-        }
+        if (!isPlainObject(data) || typeof data.event !== "string") return null;
+        if (data.status !== undefined && !isPlainObject(data.status)) return null;
+        const time = typeof data.time === "number" && Number.isFinite(data.time) ? data.time : Date.now();
+        return {
+            event: data.event as BSEvent["event"],
+            time,
+            status: (data.status ?? {}) as BSEvent["status"],
+        };
     } catch {
         // Not JSON: ignore
     }

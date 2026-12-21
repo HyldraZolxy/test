@@ -16,6 +16,7 @@ const IDLE_PROGRESS: SongProgress = { elapsedMs: 0, remainingMs: 0, progress: 0,
 const clock = new SongClock();
 let inSong = false;
 let lengthMs = 0;
+let explicitlyPaused = false;
 
 let snapshot: SongProgress = IDLE_PROGRESS;
 const listeners = new Set<() => void>();
@@ -45,8 +46,8 @@ function refreshSnapshot(): void {
 }
 
 function isRunning(): boolean {
-    // Keeps ticking while paused by silence, to notice when events resume
-    return inSong && lengthMs > 0 && listeners.size > 0;
+    // Keeps ticking while paused by silence, to notice when events resume; stops on explicit pauses
+    return inSong && lengthMs > 0 && !explicitlyPaused && listeners.size > 0;
 }
 
 function stopLoop(): void {
@@ -71,15 +72,17 @@ function startLoop(): void {
 }
 
 function syncFromGame(): void {
-    const { inSong: playing, beatmap, performance: perf, lastEvent } = gameStore.getState();
+    const { inSong: playing, paused, beatmap, performance: perf, mod } = gameStore.getState();
     inSong = playing;
+    explicitlyPaused = paused;
     lengthMs = beatmap?.length ?? 0;
     clock.sync(
         {
             inSong: playing,
             songKey: beatmap ? `${beatmap.songHash ?? beatmap.songName}|${beatmap.difficulty}|${beatmap.characteristic}` : null,
             reportedMs: (perf?.currentSongTime ?? 0) * 1000,
-            paused: beatmap?.paused != null || lastEvent === "pause",
+            paused,
+            speed: mod?.songSpeedMultiplier ?? 1,
         },
         performance.now(),
     );

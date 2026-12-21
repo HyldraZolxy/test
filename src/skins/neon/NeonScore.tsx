@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { useOverlayOptions } from "../../options/store";
+import { useOverlayOption } from "../../options/store";
 import { RANK_COLORS } from "../../utils/format";
 import { useScoreDisplay } from "../shared/hooks";
 import { PPBadges } from "../shared/PPBadges";
@@ -7,7 +7,7 @@ import { neonCut } from "./neonStyle";
 
 export const NeonScore = memo(function NeonScore() {
     const { score, acc, rank } = useScoreDisplay();
-    const { showRank } = useOverlayOptions();
+    const showRank = useOverlayOption("showRank");
 
     return (
         <div

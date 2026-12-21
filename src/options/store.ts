@@ -11,12 +11,20 @@ let channel: BroadcastChannel | null = null;
 let changedSinceBoot = false;
 let initialized = false;
 
+const OPTION_KEYS = Object.keys(DEFAULT_OPTIONS) as (keyof OverlayOptions)[];
+
+function optionsEqual(a: OverlayOptions, b: OverlayOptions): boolean {
+    return OPTION_KEYS.every((key) => Object.is(a[key], b[key]));
+}
+
 function set(next: OverlayOptions): void {
+    if (optionsEqual(current, next)) return;
     current = next;
     listeners.forEach((listener) => listener());
 }
 
 function commit(next: OverlayOptions): void {
+    if (optionsEqual(current, next)) return;
     changedSinceBoot = true;
     set(next);
     void saveOptions(next);
@@ -59,8 +67,14 @@ export function useOverlayOptions(): OverlayOptions {
     return useSyncExternalStore(optionsStore.subscribe, optionsStore.getSnapshot);
 }
 
+/** Single overlay option; re-renders only when that option changes. */
+export function useOverlayOption<K extends keyof OverlayOptions>(key: K): OverlayOptions[K] {
+    return useSyncExternalStore(optionsStore.subscribe, () => current[key]);
+}
+
 /** Updates a single option and propagates it to storage and other windows. */
 export function setOverlayOption<K extends keyof OverlayOptions>(key: K, value: OverlayOptions[K]): void {
+    if (Object.is(current[key], value)) return;
     commit({ ...current, [key]: value });
 }
 

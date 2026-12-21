@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { useOverlayOptions } from "../../options/store";
+import { useOverlayOption } from "../../options/store";
 import { RANK_COLORS } from "../../utils/format";
 import { useScoreDisplay } from "../shared/hooks";
 import { PPBadges } from "../shared/PPBadges";
@@ -7,7 +7,7 @@ import { HORIZON_GLASS, HorizonAccentStripe } from "./HorizonPanel";
 
 export const HorizonScore = memo(function HorizonScore({ accentColor }: { accentColor: string }) {
     const { score, acc, rank } = useScoreDisplay();
-    const { showRank } = useOverlayOptions();
+    const showRank = useOverlayOption("showRank");
 
     return (
         <div className={`relative flex items-center gap-5 px-6 py-3.5 ${HORIZON_GLASS}`}>

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { useOverlayOptions } from "../../options/store";
+import { useOverlayOption } from "../../options/store";
 import { useComboDisplay } from "../shared/hooks";
 import { HORIZON_GLASS, HorizonAccentStripe } from "./HorizonPanel";
 
@@ -7,7 +7,7 @@ const MULTIPLIER_END_COLOR = "#ec4899";
 
 export const HorizonCombo = memo(function HorizonCombo({ accentColor }: { accentColor: string }) {
     const { combo, multiplier, fill } = useComboDisplay();
-    const { showMultiplier } = useOverlayOptions();
+    const showMultiplier = useOverlayOption("showMultiplier");
 
     return (
         <div className={`relative flex flex-col items-center px-7 py-4 min-w-[150px] ${HORIZON_GLASS}`}>
@@ -28,9 +28,9 @@ export const HorizonCombo = memo(function HorizonCombo({ accentColor }: { accent
                     </span>
                     <div className="relative h-2 flex-1 rounded-full bg-white/15 overflow-hidden border border-white/10">
                         <div
-                            className="h-full rounded-full transition-all duration-150"
+                            className="h-full w-full origin-left rounded-full transition-transform duration-150"
                             style={{
-                                width: `${fill * 100}%`,
+                                transform: `scaleX(${fill})`,
                                 background: `linear-gradient(to right, ${accentColor}, ${MULTIPLIER_END_COLOR})`,
                             }}
                         />

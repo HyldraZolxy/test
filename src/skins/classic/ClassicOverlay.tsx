@@ -50,7 +50,7 @@ export const ClassicOverlay = memo(function ClassicOverlay() {
             )}
 
             {standby && (
-                <div className="absolute bottom-4 left-4 pointer-events-auto">
+                <div className="absolute bottom-4 left-4">
                     <div className="border border-cyan-300/20 bg-black/55 backdrop-blur-md px-3 py-1.5 text-[10px] tracking-[0.3em] text-cyan-300/70">
                         AWAITING TRACK…
                     </div>

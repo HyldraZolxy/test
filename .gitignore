@@ -26,3 +26,4 @@ dist-ssr
 
 # Ranked index built locally (published by CI)
 ranked-index.json
+ppv3-index.json

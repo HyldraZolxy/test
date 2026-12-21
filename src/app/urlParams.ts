@@ -1,4 +1,4 @@
-import { SIRA_DEFAULT_HOST, SIRA_DEFAULT_PORT } from "../config";
+import { MAX_UI_SCALE, MIN_UI_SCALE, SIRA_DEFAULT_HOST, SIRA_DEFAULT_PORT } from "../config";
 import { DEFAULT_SKIN_ID, isSkinId, type SkinId } from "../skins/registry";
 
 /**
@@ -24,9 +24,6 @@ export interface UrlParams {
     debug: boolean;
 }
 
-const MIN_SCALE = 0.5;
-const MAX_SCALE = 3;
-
 function isTrue(value: string | null): boolean {
     return value === "true" || value === "1";
 }
@@ -44,7 +41,7 @@ export function parseUrlParams(search: string): UrlParams {
         skin: isSkinId(skin) ? skin : DEFAULT_SKIN_ID,
         mock: isTrue(params.get("mock")),
         openSettings: isTrue(params.get("settings")) || isTrue(params.get("config")),
-        scale: params.has("scale") && scale >= MIN_SCALE && scale <= MAX_SCALE ? scale : null,
+        scale: params.has("scale") && scale >= MIN_UI_SCALE && scale <= MAX_UI_SCALE ? scale : null,
         twitchPreset: isTrue(params.get("twitch")) || isTrue(params.get("stream")),
         debug: isTrue(params.get("debug")),
     };

@@ -9,10 +9,16 @@ export interface ClockInput {
     reportedMs: number;
     /** Explicit pause reported by the game. */
     paused: boolean;
+    /** Playback speed multiplier (FS/SF/SS). Defaults to 1. */
+    speed?: number;
 }
 
 /** Precision of the reported song time (HttpSiraStatus sends an integer number of seconds). */
 const REPORT_RESOLUTION_MS = 1000;
+
+function normalizeSpeed(speed: number | undefined): number {
+    return typeof speed === "number" && Number.isFinite(speed) && speed > 0 ? speed : 1;
+}
 
 /**
  * Song clock extrapolated between game events.
@@ -29,6 +35,7 @@ export class SongClock {
     private inSong = false;
     private songKey: string | null = null;
     private explicitPause = false;
+    private speed = 1;
     private reportedMs = -1;
     /** Song time at `syncedAt`. */
     private syncedMs = 0;
@@ -38,12 +45,15 @@ export class SongClock {
 
     /** Applies a game update received at `now`. */
     sync(input: ClockInput, now: number): void {
+        const speed = normalizeSpeed(input.speed);
         // Not the start epoch: HttpSiraStatus moves it on every resume
         const newSong = input.inSong !== this.inSong || input.songKey !== this.songKey;
         if (newSong) {
+            this.speed = speed;
             this.rebase(input.reportedMs, now);
         } else {
             const current = this.elapsedAt(now, now);
+            let rebased = false;
             if (input.reportedMs !== this.reportedMs) {
                 // Keep the smooth extrapolation as long as it agrees with the reported second
                 const clamped = Math.min(
@@ -51,8 +61,14 @@ export class SongClock {
                     input.reportedMs + REPORT_RESOLUTION_MS - 1,
                 );
                 this.rebase(clamped, now);
+                rebased = true;
             } else if (input.paused !== this.explicitPause) {
                 this.rebase(current, now);
+                rebased = true;
+            }
+            if (speed !== this.speed) {
+                if (!rebased) this.rebase(current, now);
+                this.speed = speed;
             }
         }
         this.inSong = input.inSong;
@@ -75,11 +91,11 @@ export class SongClock {
         }
 
         if (detectSilence && now - lastEventAt > SILENT_PAUSE_MS) {
-            const ms = this.syncedMs + Math.max(0, lastEventAt - this.syncedAt);
+            const ms = this.syncedMs + Math.max(0, lastEventAt - this.syncedAt) * this.speed;
             this.frozen = { ms, lastEventAt };
             return ms;
         }
-        return this.syncedMs + (now - this.syncedAt);
+        return this.syncedMs + (now - this.syncedAt) * this.speed;
     }
 
     /** Paused explicitly or by silence. */

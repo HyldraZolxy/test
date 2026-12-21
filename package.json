@@ -12,7 +12,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:index": "tsx scripts/build-ranked-index.ts"
+    "build:index": "tsx scripts/build-ranked-index.ts",
+    "build:ppv3-index": "tsx scripts/build-ppv3-index.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

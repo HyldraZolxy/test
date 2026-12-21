@@ -29,6 +29,7 @@ const PREVIOUS_INDEX_URL = process.env.PREVIOUS_INDEX_URL;
 const BEATLEADER_HOSTS = ["https://api.beatleader.xyz", "https://api.beatleader.com"];
 const BEATLEADER_PAGE_SIZE = 100;
 const REQUEST_DELAY_MS = 250;
+const REQUEST_TIMEOUT_MS = 15_000;
 const RETRY_DELAYS_MS = [2_000, 5_000];
 const REQUEST_HEADERS = {
     "User-Agent": "beat-saber-overlay-ranked-index/1.0 (GitHub Actions; +https://github.com)",
@@ -58,7 +59,10 @@ async function fetchBeatLeader<T>(path: string): Promise<T> {
     for (const host of BEATLEADER_HOSTS) {
         for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
             try {
-                const res = await fetch(host + path, { headers: REQUEST_HEADERS });
+                const res = await fetch(host + path, {
+                    headers: REQUEST_HEADERS,
+                    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+                });
                 if (res.ok) return (await res.json()) as T;
                 const body = (await res.text()).replace(/\s+/g, " ").slice(0, 200);
                 errors.push(
@@ -105,7 +109,7 @@ async function fetchBeatLeaderRanked(): Promise<BeatLeaderData> {
 async function previousBeatLeaderData(): Promise<BeatLeaderData | null> {
     if (!PREVIOUS_INDEX_URL) return null;
     try {
-        const res = await fetch(PREVIOUS_INDEX_URL);
+        const res = await fetch(PREVIOUS_INDEX_URL, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
         if (!res.ok) return null;
         const previous: unknown = await res.json();
         if (!isRankedIndexFile(previous) || previous.beatleaderSource !== "api") return null;

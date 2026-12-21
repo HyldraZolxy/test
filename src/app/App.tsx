@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { HELP_BAR_AUTO_HIDE_MS, TWITCH_PRESET_SCALE } from "../config";
 import { LiveSource } from "../game/sources/liveSource";
 import { MockSource } from "../game/sources/mockSource";
-import { useOverlayOptions } from "../options/store";
+import { useOverlayOption } from "../options/store";
 import { SettingsModal } from "../settings/SettingsModal";
 import { nextSkinId, SKINS } from "../skins/registry";
 import { HelpBar } from "./HelpBar";
@@ -15,7 +15,7 @@ import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
  */
 export function App() {
     const params = useMemo(() => parseUrlParams(window.location.search), []);
-    const { uiScale } = useOverlayOptions();
+    const uiScale = useOverlayOption("uiScale");
 
     const [skinId, setSkinId] = useState(params.skin);
     const [isMock, setIsMock] = useState(params.mock);

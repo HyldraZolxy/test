@@ -29,7 +29,7 @@ export default defineConfig([
   },
   {
     // Node tooling
-    files: ['scripts/**/*.ts', '*.config.{ts,js}'],
+    files: ['scripts/**/*.ts', 'relay/**/*.ts', '*.config.{ts,js}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
       globals: globals.node,
