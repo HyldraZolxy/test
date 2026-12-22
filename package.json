@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:recommender": "tsc -b && vite build --mode recommender",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc -b",

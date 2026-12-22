@@ -9,8 +9,10 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-recommender
 dist-ssr
 *.local
+/mod
 
 # Editor directories and files
 .vscode/*
@@ -27,3 +29,8 @@ dist-ssr
 # Ranked index built locally (published by CI)
 ranked-index.json
 ppv3-index.json
+
+# Beat Saber mod build outputs
+mod/**/bin/
+mod/**/obj/
+mod/**/*.csproj.user

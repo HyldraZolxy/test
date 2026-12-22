@@ -25,6 +25,7 @@ src/
 │   ├── rankedService.ts  Source fallback chain + ranked data store
 │   └── useLivePP.ts      Hook combining ranked data with the live accuracy and modifiers
 ├── settings/             Settings dialog (sections declared in settingsSchema.ts)
+├── recommender/          Standalone ScoreSaber PPv3 map recommender (`recommender.html`)
 ├── skins/                registry.ts, shared/ (display hooks, PPBadges), one folder per skin
 └── utils/                Formatting and colors
 scripts/build-ranked-index.ts   Builds the hosted ranked index (run by GitHub Actions)

@@ -23,12 +23,15 @@ export const PPV3_CURVE_TOLERANCE_PP = 0.25;
 
 /** Compact row: `[leaderboardId, stars, maxPP, positiveModifiersFlag (0|1), x0, y0, x1, y1, ...]`. */
 export type PPv3Row = number[];
+/** Optional BeatLeader 3-axis ratings per map key: `[accRating, passRating, techRating, nps]`. */
+export type PPv3FeatureTuple = [number, number, number, number];
 
 export interface PPv3IndexFile {
     version: typeof PPV3_INDEX_VERSION;
     generatedAt: string;
     maps: Record<string, PPv3Row>;
     positiveModifierCurves?: Record<string, number[]>;
+    features?: Record<string, PPv3FeatureTuple>;
 }
 
 const round5 = (value: number) => Math.round(value * 1e5) / 1e5;
@@ -140,6 +143,7 @@ export function isPPv3IndexFile(data: unknown): data is PPv3IndexFile {
     if (typeof data.generatedAt !== "string") return false;
     if (!isRecord(data.maps)) return false;
     if (data.positiveModifierCurves !== undefined && !isRecord(data.positiveModifierCurves)) return false;
+    if (data.features !== undefined && !isRecord(data.features)) return false;
     return true;
 }
 
@@ -275,6 +279,14 @@ async function getIndex(): Promise<LoadedPPv3Index> {
         refresh().catch((err) => console.warn("[PP] PPv3 index refresh failed, keeping the cached one:", err));
     }
     return loaded;
+}
+
+/**
+ * Returns the full PPv3 index (loaded from IndexedDB cache or downloaded from GitHub).
+ * Rejects when the index cannot be loaded at all.
+ */
+export async function loadPPv3Index(): Promise<PPv3IndexFile> {
+    return (await getIndex()).index;
 }
 
 /**

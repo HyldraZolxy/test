@@ -16,6 +16,7 @@ import {
     encodePPv3Row,
     isPPv3IndexFile,
     PPV3_INDEX_VERSION,
+    type PPv3FeatureTuple,
     type PPv3IndexFile,
     type PPv3Row,
 } from "../src/pp/sources/ppv3Index";
@@ -304,10 +305,143 @@ async function worker(): Promise<void> {
 
 await Promise.all(Array.from({ length: Math.min(CURVE_CONCURRENCY, toFetch.length) }, () => worker()));
 
+const BEATLEADER_ORIGIN = "https://api.beatleader.com";
+const BL_PAGE_SIZE = 100;
+const BL_HASH_FALLBACK_CAP = 350;
+const BL_HASH_CONCURRENCY = 4;
+
+interface BeatLeaderDiff {
+    difficultyName?: string;
+    modeName?: string;
+    accRating?: number;
+    passRating?: number;
+    techRating?: number;
+    nps?: number;
+}
+
+interface BeatLeaderMap {
+    hash?: string;
+    difficulties?: BeatLeaderDiff[];
+}
+
+interface BeatLeaderMapsPage {
+    metadata?: { total?: number; itemsPerPage?: number };
+    data?: BeatLeaderMap[];
+}
+
+function storeBeatLeaderDiffs(
+    map: BeatLeaderMap,
+    validKeys: Set<string>,
+    features: Record<string, PPv3FeatureTuple>,
+): number {
+    const hash = typeof map.hash === "string" ? map.hash.trim().toUpperCase() : "";
+    if (!hash || !Array.isArray(map.difficulties)) return 0;
+
+    let added = 0;
+    for (const d of map.difficulties) {
+        if (typeof d.difficultyName !== "string" || typeof d.modeName !== "string") continue;
+        const key = mapKey({
+            hash,
+            difficulty: normalizeDifficulty(d.difficultyName),
+            characteristic: normalizeCharacteristic(d.modeName),
+        });
+        if (!validKeys.has(key) || features[key]) continue;
+
+        const acc = typeof d.accRating === "number" && Number.isFinite(d.accRating) ? d.accRating : 0;
+        const pass = typeof d.passRating === "number" && Number.isFinite(d.passRating) ? d.passRating : 0;
+        const tech = typeof d.techRating === "number" && Number.isFinite(d.techRating) ? d.techRating : 0;
+        const nps = typeof d.nps === "number" && Number.isFinite(d.nps) ? d.nps : 0;
+        if (acc <= 0 && pass <= 0 && tech <= 0) continue;
+
+        features[key] = [round2(acc), round2(pass), round2(tech), round2(nps)];
+        added++;
+    }
+    return added;
+}
+
+async function fetchBeatLeaderFeatures(
+    validKeys: Set<string>,
+    previousFeatures?: Record<string, PPv3FeatureTuple>,
+): Promise<Record<string, PPv3FeatureTuple>> {
+    const features: Record<string, PPv3FeatureTuple> = {};
+    let reused = 0;
+
+    if (previousFeatures) {
+        for (const key of validKeys) {
+            const prev = previousFeatures[key];
+            if (Array.isArray(prev) && prev.length >= 4) {
+                features[key] = [prev[0], prev[1], prev[2], prev[3]];
+                reused++;
+            }
+        }
+    }
+
+    let bulkAdded = 0;
+    try {
+        // Bulk pass over BeatLeader ranked maps (usually ~17 pages total).
+        for (let page = 1; page <= 40; page++) {
+            const url = `${BEATLEADER_ORIGIN}/maps?count=${BL_PAGE_SIZE}&type=ranked&page=${page}`;
+            const body = await fetchJson<BeatLeaderMapsPage>(url);
+            const rows = body?.data ?? [];
+            if (rows.length === 0) break;
+
+            for (const item of rows) {
+                bulkAdded += storeBeatLeaderDiffs(item, validKeys, features);
+            }
+
+            const total = body?.metadata?.total;
+            if (typeof total === "number" && page * BL_PAGE_SIZE >= total) break;
+            if (rows.length < BL_PAGE_SIZE) break;
+            await sleep(PAGE_DELAY_MS);
+        }
+    } catch (err) {
+        console.warn("[PPv3/BL] Bulk BeatLeader ranked fetch failed, keeping partial features:", err);
+    }
+
+    // Incremental per-hash fallback for remaining PPv3 maps missing BeatLeader ratings.
+    const missingHashes = new Set<string>();
+    for (const key of validKeys) {
+        if (features[key]) continue;
+        const hash = key.split("_")[0];
+        if (hash) missingHashes.add(hash);
+    }
+
+    const fallbackHashes = Array.from(missingHashes).slice(0, limit !== null ? Math.min(limit, 10) : BL_HASH_FALLBACK_CAP);
+    let fallbackIdx = 0;
+    let fallbackAdded = 0;
+
+    async function blWorker(): Promise<void> {
+        while (true) {
+            const idx = fallbackIdx++;
+            if (idx >= fallbackHashes.length) return;
+            const hash = fallbackHashes[idx];
+            try {
+                const body = await fetchJson<BeatLeaderMap>(`${BEATLEADER_ORIGIN}/map/hash/${hash.toLowerCase()}`);
+                if (body) fallbackAdded += storeBeatLeaderDiffs(body, validKeys, features);
+            } catch {
+                // Non-fatal: map simply stays without BeatLeader features
+            }
+            await sleep(CURVE_DELAY_MS);
+        }
+    }
+
+    if (fallbackHashes.length > 0) {
+        await Promise.all(Array.from({ length: Math.min(BL_HASH_CONCURRENCY, fallbackHashes.length) }, () => blWorker()));
+    }
+
+    console.log(
+        `[PPv3/BL] Features: ${Object.keys(features).length}/${validKeys.size} keys ` +
+            `(reused: ${reused}, bulk: ${bulkAdded}, fallback: ${fallbackAdded})`,
+    );
+    return features;
+}
+
 const totalMaps = Object.keys(maps).length;
 if (limit === null && totalMaps < MIN_PPV3_ENTRIES) {
     throw new Error(`Too few PPv3 maps built: ${totalMaps} (< ${MIN_PPV3_ENTRIES})`);
 }
+
+const features = await fetchBeatLeaderFeatures(new Set(Object.keys(maps)), previous?.features);
 
 const index: PPv3IndexFile = {
     version: PPV3_INDEX_VERSION,
@@ -316,6 +450,7 @@ const index: PPv3IndexFile = {
     ...(Object.keys(positiveModifierCurves).length > 0
         ? { positiveModifierCurves: sortKeys(positiveModifierCurves) }
         : {}),
+    ...(Object.keys(features).length > 0 ? { features: sortKeys(features) } : {}),
 };
 
 const json = JSON.stringify(index);

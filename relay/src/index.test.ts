@@ -19,6 +19,9 @@ describe("resolveUpstream", () => {
         expect(resolveUpstream(relay(`/scoresaber/api/v2/realms/2/pp-curve?leaderboardId=692760`))).toBe(
             `https://scoresaber.com/api/v2/realms/2/pp-curve?leaderboardId=692760`,
         );
+        expect(resolveUpstream(relay(`/scoresaber/api/v2/players/${PLAYER}/basic?realmId=2`))).toBe(
+            `https://scoresaber.com/api/v2/players/${PLAYER}/basic?realmId=2`,
+        );
         expect(resolveUpstream(relay(`/scoresaber/api/v2/players/${PLAYER}/scores?realmId=2&sort=top&limit=100&page=1`))).toBe(
             `https://scoresaber.com/api/v2/players/${PLAYER}/scores?realmId=2&sort=top&limit=100&page=1`,
         );

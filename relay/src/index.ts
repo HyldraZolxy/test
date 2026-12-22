@@ -26,6 +26,7 @@ export const UPSTREAMS: Record<string, Upstream> = {
             new RegExp(`^/api/leaderboard/by-hash/${MAP_HASH}/info$`),
             new RegExp(`^/api/v2/leaderboards/hash/${MAP_HASH}/SoloStandard/[13579]$`),
             new RegExp(`^/api/v2/realms/2/pp-curve$`),
+            new RegExp(`^/api/v2/players/${PLAYER_ID}/basic$`),
             new RegExp(`^/api/v2/players/${PLAYER_ID}/scores$`),
         ],
     },

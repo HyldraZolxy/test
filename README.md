@@ -104,14 +104,18 @@ Requires Node.js 22+.
 ```bash
 npm install
 npm run dev          # dev server on http://localhost:5173 (official APIs reachable from here)
-npm run build        # type check + single-file build → dist/index.html
-npm test             # unit tests (Vitest)
+npm run build             # type check + single-file build → dist/index.html
+npm run build:recommender # type check + standalone PPv3 recommender → dist-recommender/recommender.html
+npm test                  # unit tests (Vitest)
 npm run lint
 npm run build:index       # build the ranked index locally → ranked-index.json
 npm run build:ppv3-index  # build the ScoreSaber PPv3 curve index locally → ppv3-index.json
 ```
 
 Open `http://localhost:5173/?mock=true` to work without the game.
+Open `http://localhost:5173/recommender.html` for the **ScoreSaber PPv3 Map Recommender** (analyzes your
+PPv3 scores, estimates expected/potential PP gain across the ranked pool, detects chokes, and exports
+`.bplist` playlists).
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organized, how to add a skin or an option.
 
 ### CORS relay
