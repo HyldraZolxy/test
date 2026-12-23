@@ -1,4 +1,25 @@
-import type { ModInfo } from "../game/protocol";
+export type SongSpeed = "Normal" | "Slower" | "Faster" | "SuperFast";
+
+export interface ModInfo {
+    multiplier?: number;
+    obstacles: false | string;
+    instaFail: boolean;
+    noFail: boolean;
+    batteryEnergy: boolean;
+    batteryLives?: number | null;
+    disappearingArrows: boolean;
+    noBombs: boolean;
+    songSpeed: SongSpeed;
+    songSpeedMultiplier?: number;
+    noArrows: boolean;
+    ghostNotes: boolean;
+    failOnSaberClash?: boolean;
+    strictAngles: boolean;
+    fastNotes?: boolean;
+    smallNotes: boolean;
+    proMode: boolean;
+    zenMode?: boolean;
+}
 
 /**
  * Modifier codes shared by ScoreSaber and BeatLeader.

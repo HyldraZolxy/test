@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModInfo } from "../game/protocol";
-import { getActiveModifiers } from "./modifiers";
+import { getActiveModifiers, type ModInfo } from "./modifiers";
 
 const NO_MODS: ModInfo = {
     multiplier: 1,

@@ -1,4 +1,4 @@
-import type { Difficulty } from "../game/protocol";
+export type Difficulty = "Easy" | "Normal" | "Hard" | "Expert" | "ExpertPlus";
 
 /** Difficulty names used by BeatLeader, BeatSaver and the ranked index. */
 export const DIFFICULTIES: readonly Difficulty[] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];

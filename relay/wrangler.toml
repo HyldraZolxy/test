@@ -1,5 +1,0 @@
-# CORS relay used by the overlay to read ScoreSaber/BeatLeader from file:///.
-# Deployed by .github/workflows/relay.yml. Resulting URL: https://<name>.<account-subdomain>.workers.dev
-name = "beat-saber-overlay-relay"
-main = "src/index.ts"
-compatibility_date = "2026-10-01"

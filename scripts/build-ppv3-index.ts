@@ -1,5 +1,5 @@
 /**
- * Builds the ScoreSaber PPv3 (Realm 2) ranked curve index (src/pp/sources/ppv3Index.ts),
+ * Builds the ScoreSaber PPv3 (Realm 2) ranked curve index (scripts/lib/pp/sources/ppv3Index.ts),
  * published by .github/workflows/ranked-index.yml alongside ranked-index.json.
  *
  * Performs incremental updates when PREVIOUS_PPV3_INDEX_URL is set: only new maps or maps
@@ -9,8 +9,8 @@
  * Env: PREVIOUS_PPV3_INDEX_URL (optional) — previously published ppv3-index.json.
  */
 import { writeFileSync } from "node:fs";
-import { round2 } from "../src/pp/curves";
-import { mapKey, normalizeCharacteristic, normalizeDifficulty } from "../src/pp/mapKey";
+import { round2 } from "./lib/pp/curves";
+import { mapKey, normalizeCharacteristic, normalizeDifficulty } from "./lib/pp/mapKey";
 import {
     encodeCurveFlat,
     encodePPv3Row,
@@ -19,7 +19,7 @@ import {
     type PPv3FeatureTuple,
     type PPv3IndexFile,
     type PPv3Row,
-} from "../src/pp/sources/ppv3Index";
+} from "./lib/pp/sources/ppv3Index";
 
 const args = process.argv.slice(2);
 let output = "ppv3-index.json";

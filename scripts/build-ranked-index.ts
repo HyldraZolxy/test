@@ -1,5 +1,5 @@
 /**
- * Builds the ranked index read by the overlay (src/pp/sources/rankedIndex.ts) and published
+ * Builds the ranked index read by the mods (scripts/lib/pp/sources/rankedIndex.ts) and published
  * by .github/workflows/ranked-index.yml. Runs server-side, where CORS does not apply:
  * - ScoreSaber stars: SongDetailsCache dump;
  * - BeatLeader: full ranked data from the BeatLeader API (ratings, modifier values, speed ratings).
@@ -11,8 +11,8 @@
  * Env: PREVIOUS_INDEX_URL (optional) — published index to reuse BeatLeader data from.
  */
 import { writeFileSync } from "node:fs";
-import { mapKey, normalizeCharacteristic, normalizeDifficulty } from "../src/pp/mapKey";
-import { parseBeatLeaderDifficulty, type BeatLeaderApiDifficulty } from "../src/pp/sources/beatleaderApi";
+import { mapKey, normalizeCharacteristic, normalizeDifficulty } from "./lib/pp/mapKey";
+import { parseBeatLeaderDifficulty, type BeatLeaderApiDifficulty } from "./lib/pp/sources/beatleaderApi";
 import {
     buildIndexFromStars,
     encodeBeatLeaderRow,
@@ -20,8 +20,8 @@ import {
     RANKED_INDEX_VERSION,
     type BeatLeaderRow,
     type RankedIndexFile,
-} from "../src/pp/sources/rankedIndex";
-import { downloadRankedStars } from "../src/pp/sources/songDetailsDump";
+} from "./lib/pp/sources/rankedIndex";
+import { downloadRankedStars } from "./lib/pp/sources/songDetailsDump";
 
 const OUTPUT = process.argv[2] ?? "ranked-index.json";
 const PREVIOUS_INDEX_URL = process.env.PREVIOUS_INDEX_URL;
